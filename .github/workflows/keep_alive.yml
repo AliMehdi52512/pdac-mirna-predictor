@@ -2,20 +2,36 @@ name: Keep Streamlit App Awake
 
 on:
   schedule:
-    # Runs every 4 hours at minute 15
-    - cron: '15 */4 * * *'
+    # Runs every 4 hours automatically
+    - cron: '0 */4 * * *'
   workflow_dispatch:
 
 jobs:
-  ping:
+  keep-awake:
     runs-on: ubuntu-latest
     steps:
-      - name: Send keep-alive ping
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Playwright
         run: |
-          echo "Pinging App 1..."
-          curl -sL -m 20 -A "Mozilla/5.0" "https://ali-mehdi-pdac.streamlit.app/" -o /dev/null -w "App 1 Status: %{http_code}\n"
-          
-          echo "Pinging App 2..."
-          curl -sL -m 20 -A "Mozilla/5.0" "https://YOUR_SECOND_APP_NAME.streamlit.app/" -o /dev/null -w "App 2 Status: %{http_code}\n"
-          
-          echo "Keep-alive ping dispatched successfully."
+          pip install playwright
+          playwright install chromium
+
+      - name: Open Streamlit App in Headless Browser
+        run: |
+          python -c "
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page()
+              page.goto('https://ali-mehdi-pdac.streamlit.app/', timeout=60000)
+              page.wait_for_timeout(5000)
+              btn = page.get_by_text('Yes, get this app back up!')
+              if btn.is_visible():
+                  btn.click()
+                  page.wait_for_timeout(15000)
+              browser.close()
+          "
